@@ -221,8 +221,9 @@ parar). Não é necessário configurar perfil AWS.
 A interface padrão fica em `http://localhost:3000` e a API em
 `http://localhost:8000`. O administrador local é `admin@example.com`; a senha
 aleatória fica em `.local/access.txt`. Esse usuário tem permissões locais para
-utilizar os objetivos. Clientes e conexões reais devem ser selecionados pelo
-fluxo do Hub disponível na interface. O banco não copia dados de produção.
+utilizar os objetivos. Para usar dados reais, vincule um cliente local a um
+cliente do Hub, como descrito em "Avanti Hub e cliente de teste" abaixo. O banco
+não copia dados de produção.
 
 No primeiro preparo do banco, o instalador executa uma vez o seeder do Review App
 incluído no backend fixado em `sources.lock`. Ele preenche o banco local com
@@ -253,3 +254,42 @@ apenas o serviço afetado e preserve o banco. Não execute `down -v`.
 reset ou checkout em repositórios já instalados. Checkouts alterados ou em outra
 branch são reutilizados, preservando o trabalho local. Atualizar `sources.lock`
 exige validar novamente a combinação dos aplicativos.
+
+## Avanti Hub e cliente de teste
+
+O Avanti Hub é a aplicação da Avanti que cadastra os clientes e as plataformas
+conectadas a cada um, como GA4, Google Ads, VTEX, Search Console, Merchant
+Center, GitHub e Jobber. Os objetivos do Insights buscam os dados dessas
+plataformas pelo Hub: o backend consulta o Hub com `MARKETING_HUB_API_KEY`, e o
+frontend passa sempre pelo backend, nunca chama o Hub direto. No GA4, o Hub
+também controla o limite de consultas por cliente, o cache e a cota que todos
+os ambientes dividem.
+
+A instalação local usa o Hub real. Banco e clientes são locais, mas qualquer
+consulta feita por um objetivo lê dados reais e consome a cota real.
+
+### Vincular um cliente do Insights a um cliente do Hub
+
+Cada cliente do Insights se liga a um cliente do Hub pelo campo "Cliente do
+Hub". Sem esse vínculo, os objetivos não encontram as plataformas do cliente.
+Os clientes sintéticos criados pelo seed apontam para identificadores que não
+existem no Hub, por isso a página deles mostra que o cliente vinculado não foi
+encontrado.
+
+1. Entre na interface local com o administrador (`admin@example.com`).
+2. Em Clientes, clique em "Novo cliente", ou abra um cliente existente e clique
+   em "Editar Cliente".
+3. No campo "Cliente do Hub", escolha o cliente correspondente. "Nenhum" desfaz
+   o vínculo.
+4. Salve. A página do cliente passa a mostrar as plataformas conectadas no Hub.
+
+### Cliente para testes: Avanti
+
+No Hub, o cliente Avanti (`avanti`) é da própria agência e tem conexões de GA4,
+GitHub e Jobber. Use-o nos testes de desenvolvimento: crie um cliente local, por
+exemplo "Avanti (teste)", e vincule-o ao cliente Avanti do Hub.
+
+Ele não tem VTEX, Google Ads, Search Console, Merchant Center nem Meta. Para
+testar essas plataformas, combine com a equipe qual cliente real pode ser usado
+e lembre que as consultas usam os dados e a cota desse cliente. As conexões do
+Hub podem mudar; a página do cliente local mostra as atuais depois do vínculo.

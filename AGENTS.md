@@ -120,6 +120,17 @@ Este repositorio público prepara dois aplicativos privados da organização Ava
   verifica a sessão local, sem disparar análises ou mostrar dados dos clientes.
 - Use HTTPS com verificação TLS para o Hub. O endpoint padrão é
   https://100.55.149.93.nip.io.
+- Quando a pessoa for testar algo que lê dados do Hub (GA4, VTEX, Ads, Search
+  Console, Merchant, GitHub, Jobber e outras plataformas), lembre que o cliente
+  local precisa estar vinculado a um cliente do Hub pelo campo "Cliente do Hub",
+  em "Novo cliente" ou "Editar Cliente". Os clientes sintéticos do seed apontam
+  para clientes que não existem no Hub e não servem para esse teste. Sugira criar
+  um cliente local vinculado ao cliente Avanti do Hub, que tem GA4, GitHub e
+  Jobber, e indique a seção "Avanti Hub e cliente de teste" do README. Se o teste
+  precisar de uma plataforma que o Avanti não tem, diga isso e pergunte qual
+  cliente usar; não escolha um cliente real pela pessoa e avise que a consulta
+  usa os dados e a cota reais dele. A pessoa faz o vínculo pela interface; não
+  grave o vínculo direto no banco.
 - Para pedidos de alteração nos aplicativos frontend/backend, siga o fluxo
   obrigatório em "Alterações nos aplicativos" abaixo antes de editar código.
 - Rode python -m unittest discover -s tests -v, bash -n scripts/local.sh e os
