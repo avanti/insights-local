@@ -125,8 +125,10 @@ Este repositorio público prepara dois aplicativos privados da organização Ava
   local precisa estar vinculado a um cliente do Hub pelo campo "Cliente do Hub",
   em "Novo cliente" ou "Editar Cliente". Os clientes sintéticos do seed apontam
   para clientes que não existem no Hub e não servem para esse teste. Sugira criar
-  um cliente local vinculado ao cliente Avanti do Hub, que tem GA4, GitHub e
-  Jobber, e indique a seção "Avanti Hub e cliente de teste" do README. Se o teste
+  um cliente local vinculado ao cliente Avanti do Hub, que tem GA4, GitHub,
+  Jobber e uma conta VTEX de teste que pode estar sem credencial, e indique a
+  seção "Avanti Hub e cliente de teste" do README. Se a consulta VTEX dele
+  falhar por falta de credencial, explique isso em vez de trocar de cliente. Se o teste
   precisar de uma plataforma que o Avanti não tem, diga isso e pergunte qual
   cliente usar; não escolha um cliente real pela pessoa e avise que a consulta
   usa os dados e a cota reais dele. A pessoa faz o vínculo pela interface; não
