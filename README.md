@@ -286,10 +286,15 @@ encontrado.
 ### Cliente para testes: Avanti
 
 No Hub, o cliente Avanti (`avanti`) é da própria agência e tem conexões de GA4,
-GitHub e Jobber. Use-o nos testes de desenvolvimento: crie um cliente local, por
-exemplo "Avanti (teste)", e vincule-o ao cliente Avanti do Hub.
+GitHub, Jobber e VTEX. Use-o nos testes de desenvolvimento: crie um cliente
+local, por exemplo "Avanti (teste)", e vincule-o ao cliente Avanti do Hub.
 
-Ele não tem VTEX, Google Ads, Search Console, Merchant Center nem Meta. Para
-testar essas plataformas, combine com a equipe qual cliente real pode ser usado
+A conta VTEX não aparece entre as conexões do cliente: o Hub a lista à parte e
+a liga ao cliente pelo slug (`avanti`). Ela foi cadastrada como teste e o nome
+indica que está sem credencial, então as consultas VTEX desse cliente podem
+falhar. Se isso acontecer, combine com a equipe uma conta VTEX que funcione.
+
+Ele não tem Google Ads, Search Console, Merchant Center nem Meta. Para testar
+essas plataformas, combine com a equipe qual cliente real pode ser usado
 e lembre que as consultas usam os dados e a cota desse cliente. As conexões do
 Hub podem mudar; a página do cliente local mostra as atuais depois do vínculo.
