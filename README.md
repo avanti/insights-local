@@ -87,6 +87,11 @@ deste computador:
 > localhost no navegador e verifique o login com as ferramentas disponíveis.
 > Não execute análises pagas apenas para concluir a instalação.
 >
+> Se você for o Claude Code, instale as skills de trabalho da Avanti depois do
+> `doctor`, executando você mesmo os comandos do prompt da seção "Skills do
+> Claude Code" do README; não me peça para abrir o terminal. Se o repositório
+> `avanti/skills` não estiver acessível, avise e conclua a instalação sem elas.
+>
 > Ao terminar, mostre o link do localhost, os caminhos do frontend e do backend
 > registrados em `.local/projects.json` e as integrações que ainda exigem
 > configuração.
@@ -254,6 +259,69 @@ apenas o serviço afetado e preserve o banco. Não execute `down -v`.
 reset ou checkout em repositórios já instalados. Checkouts alterados ou em outra
 branch são reutilizados, preservando o trabalho local. Atualizar `sources.lock`
 exige validar novamente a combinação dos aplicativos.
+
+## Skills do Claude Code
+
+Quem usa o Claude Code tem quatro skills que conduzem o trabalho nos aplicativos
+seguindo as regras do `AGENTS.md`. Elas ficam no repositório privado
+`avanti/skills` e chegam pelo plugin `insights-local`, do marketplace
+`avanti-skills`.
+
+| Comando | Quando usar |
+| --- | --- |
+| `/insights-local:iniciar-trabalho <branch>` | Começar uma tarefa: atualiza a `develop`, cria a branch e sobe o ambiente |
+| `/insights-local:retomar-trabalho [branch ou PR]` | Continuar, numa conversa nova, uma tarefa já começada |
+| `/insights-local:finalizar-trabalho [com merge]` | Entregar: verificações, code review e PR contra a `develop`; merge só com `com merge` |
+| `/insights-local:ambiente [sintoma]` | Diagnosticar o ambiente local quando algo não sobe ou não abre |
+
+Não é preciso digitar o comando: o Claude também usa a skill quando o pedido
+combina com ela, como "quero começar uma tarefa no frontend" ou "pode abrir o PR".
+O merge continua exigindo autorização explícita.
+
+### Instalar
+
+Ninguém precisa abrir o terminal: quem instala é o próprio Claude. Quem instalou
+o Insights Local pelo prompt acima já recebeu as skills. Quem instalou antes
+delas pode abrir uma conversa do Claude Code na pasta do `insights-local` e
+colar este prompt:
+
+> Instale as skills do Claude Code para o Insights Local, seguindo a seção
+> "Skills do Claude Code" do README. Antes, atualize este repositório conforme o
+> `AGENTS.md`.
+>
+> Confirme que o Git acessa o repositório privado `avanti/skills` com
+> `git ls-remote https://github.com/avanti/skills.git`. Se pedir senha ou falhar,
+> execute `gh auth setup-git` e tente de novo; se o GitHub CLI não estiver
+> logado, conduza o login pelo navegador em um terminal interativo. Nunca peça
+> senha, código ou token no chat.
+>
+> Depois execute, pelas suas ferramentas:
+> `claude plugin marketplace add avanti/skills` (se `avanti-skills` ainda não
+> aparecer em `claude plugin marketplace list`) e
+> `claude plugin install insights-local@avanti-skills --scope local`.
+> Se o comando `claude` não existir no terminal, me peça apenas para digitar
+> `/plugin install insights-local@avanti-skills` nesta conversa.
+>
+> Confira o resultado com `claude plugin list`. Ao terminar, me diga para abrir
+> uma conversa nova, mostre os quatro comandos das skills e explique em uma
+> frase quando usar cada um.
+
+Se o Claude Code perguntar se confia na pasta ou se quer instalar o marketplace
+`avanti-skills`, aceite: é o repositório de skills da Avanti.
+
+### Atualizar
+
+As atualizações são automáticas: o Claude Code confere o marketplace durante as
+conversas e baixa uma versão nova do plugin quando ela é publicada. Para buscar
+na hora, peça ao Claude:
+
+> Atualize as skills do Insights Local com
+> `claude plugin marketplace update avanti-skills` e
+> `claude plugin update insights-local@avanti-skills`, e me diga para abrir uma
+> conversa nova.
+
+Outros agentes, como Codex e Cursor, não usam essas skills. Para eles, as regras
+continuam no `AGENTS.md`, que vale com ou sem o plugin.
 
 ## Avanti Hub e cliente de teste
 

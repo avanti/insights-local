@@ -1,0 +1,14 @@
+{
+  "extraKnownMarketplaces": {
+    "avanti-skills": {
+      "source": {
+        "source": "github",
+        "repo": "avanti/skills"
+      },
+      "autoUpdate": true
+    }
+  },
+  "enabledPlugins": {
+    "insights-local@avanti-skills": true
+  }
+}

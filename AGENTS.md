@@ -156,6 +156,12 @@ outras). Elas valem também quando o trabalho começa por este repositório, por
 o agente aberto aqui pode não carregar esses arquivos sozinho. Se uma regra deste
 arquivo conflitar com a do aplicativo, vale a do aplicativo.
 
+No Claude Code, o plugin `insights-local` (marketplace `avanti-skills`) traz as
+skills `iniciar-trabalho`, `retomar-trabalho`, `finalizar-trabalho` e `ambiente`,
+que seguem estas regras passo a passo. Use-as para começar, retomar e entregar
+tarefas e para diagnosticar o ambiente. Se o plugin não estiver instalado, siga
+as regras abaixo e indique a seção "Skills do Claude Code" do README.
+
 ### Estado local, atualização e branches
 
 - Antes de começar uma nova tarefa de alteração, atualize o `insights-local`
