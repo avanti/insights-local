@@ -323,6 +323,15 @@ na hora, peça ao Claude:
 Outros agentes, como Codex e Cursor, não usam essas skills. Para eles, as regras
 continuam no `AGENTS.md`, que vale com ou sem o plugin.
 
+### Remover o plugin
+
+Remover o plugin ou o marketplace (`claude plugin uninstall` ou
+`claude plugin marketplace remove`) também apaga as entradas do
+`.claude/settings.json`, que é compartilhado pelo repositório. Se esse arquivo
+aparecer alterado depois disso, peça ao Claude para restaurá-lo com
+`git restore .claude/settings.json` e não faça commit da mudança: sem essas
+entradas, o Claude Code deixa de oferecer e atualizar as skills para todos.
+
 ## Avanti Hub e cliente de teste
 
 O Avanti Hub é a aplicação da Avanti que cadastra os clientes e as plataformas
