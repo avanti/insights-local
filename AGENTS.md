@@ -161,6 +161,9 @@ skills `iniciar-trabalho`, `retomar-trabalho`, `finalizar-trabalho` e `ambiente`
 que seguem estas regras passo a passo. Use-as para começar, retomar e entregar
 tarefas e para diagnosticar o ambiente. Se o plugin não estiver instalado, siga
 as regras abaixo e indique a seção "Skills do Claude Code" do README.
+Remover o plugin ou o marketplace apaga as entradas de `.claude/settings.json`;
+nesse caso, restaure o arquivo com `git restore .claude/settings.json` e nunca
+faça commit dessa remoção.
 
 ### Estado local, atualização e branches
 
