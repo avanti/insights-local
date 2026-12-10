@@ -275,5 +275,73 @@ class LauncherTests(unittest.TestCase):
             self.assertEqual(result.returncode, 2)
 
 
+@unittest.skipIf(os.name == "nt", "Windows launcher is tested in native PowerShell")
+@unittest.skipUnless(shutil.which("bash"), "Bash is not available")
+class CheckFrontTests(unittest.TestCase):
+    """check-front pauses the memory-heavy services, runs the check, and brings them back."""
+
+    def run_check(self, *arguments, check_exit=0, running="api\nfrontend\nworker\ndb\n", extra_env=None):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        root = Path(folder.name)
+        (root / ".local").mkdir()
+        (root / ".local/compose.env").write_text("LOCAL_MODE='connected'\n")
+        binary = root / "bin"
+        binary.mkdir()
+        docker = binary / "docker"
+        docker.write_text(
+            '#!/bin/sh\n'
+            'printf "%s\\n" "$*" >> "$INSIGHTS_DOCKER_LOG"\n'
+            'case "$*" in\n'
+            '  *" ps --status running --services"*) printf "%b" "$INSIGHTS_RUNNING";;\n'
+            '  *" run --rm "*) exit "$INSIGHTS_CHECK_EXIT";;\n'
+            'esac\n'
+        )
+        docker.chmod(0o755)
+        log = root / "docker.log"
+        env = {**os.environ, "PATH": str(binary) + os.pathsep + os.environ["PATH"],
+               "INSIGHTS_DOCKER_LOG": str(log), "INSIGHTS_RUNNING": running,
+               "INSIGHTS_CHECK_EXIT": str(check_exit), **(extra_env or {})}
+        result = subprocess.run(["bash", str(ROOT / "scripts/local.sh"), "check-front", *arguments, "--root", str(root)],
+                                env=env, capture_output=True, text=True)
+        compose = [line.split("compose.local.yml ", 1)[1] for line in (log.read_text() if log.exists() else "").splitlines()
+                   if "compose.local.yml " in line]
+        return result, compose
+
+    def test_pauses_running_heavy_services_and_restarts_them(self):
+        result, compose = self.run_check()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(compose[0], "ps --status running --services")
+        self.assertEqual(compose[1], "stop frontend worker")
+        self.assertIn("run --rm --no-deps -T -e NODE_ENV=production -e NODE_OPTIONS=--max-old-space-size=4096 "
+                      "frontend sh -c npm run lint && npm run build", compose[2])
+        self.assertEqual(compose[3], "up -d --no-build --wait --wait-timeout 600 frontend worker")
+        self.assertFalse(any("down" in line or "--volumes" in line for line in compose))
+
+    def test_failed_check_still_restarts_services_and_keeps_exit_code(self):
+        result, compose = self.run_check("types", check_exit=1)
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("sh -c npx tsc --noEmit", compose[2])
+        self.assertEqual(compose[-1], "up -d --no-build --wait --wait-timeout 600 frontend worker")
+
+    def test_stopped_stack_is_checked_without_starting_anything(self):
+        result, compose = self.run_check("build", running="")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(len(compose), 2)
+        self.assertIn("sh -c npm run build", compose[1])
+
+    def test_memory_cap_can_be_lowered_and_is_validated(self):
+        result, compose = self.run_check("lint", extra_env={"INSIGHTS_CHECK_MEMORY_MB": "3072"})
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("NODE_OPTIONS=--max-old-space-size=3072", compose[2])
+        result, compose = self.run_check(extra_env={"INSIGHTS_CHECK_MEMORY_MB": "4g"})
+        self.assertEqual(result.returncode, 2)
+        self.assertEqual(compose, [])
+
+    def test_check_names_are_only_accepted_by_check_front(self):
+        result = subprocess.run(["bash", str(ROOT / "scripts/local.sh"), "start", "build"], capture_output=True, text=True)
+        self.assertEqual(result.returncode, 2)
+
+
 if __name__ == "__main__":
     unittest.main()

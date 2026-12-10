@@ -2,8 +2,11 @@
 [CmdletBinding()]
 param(
     [Parameter(Position = 0)]
-    [ValidateSet('setup', 'start', 'stop', 'status', 'doctor', 'help')]
+    [ValidateSet('setup', 'start', 'stop', 'status', 'doctor', 'check-front', 'help')]
     [string]$Command = 'help',
+    [Parameter(Position = 1)]
+    [ValidateSet('all', 'lint', 'types', 'build')]
+    [string]$Check = 'all',
     [string]$Root,
     [ValidateRange(1024, 65535)]
     [int]$Port,
@@ -25,10 +28,11 @@ $Root = [IO.Path]::GetFullPath($Root)
 
 function Show-Usage {
     Write-Host 'Avanti Insights local'
-    Write-Host '.\scripts\local.ps1 <setup|start|stop|status|doctor|help>'
+    Write-Host '.\scripts\local.ps1 <setup|start|stop|status|doctor|check-front|help>'
     Write-Host 'Opcoes: -Root PASTA -Port 3000 -ApiPort 8000 -NoBrowser -NonInteractive'
     Write-Host 'setup instala dependencias, clona os projetos e solicita sources/backend/.env antes de iniciar os servicos.'
     Write-Host 'Os outros comandos nao instalam software.'
+    Write-Host 'check-front [all|lint|types|build] verifica o frontend (padrao all: lint e build) com a interface e os workers pausados, para nao faltar memoria, e os liga de novo.'
 }
 
 function Invoke-Native {
@@ -244,6 +248,114 @@ function Invoke-Compose {
     } finally { $env:COMPOSE_PROFILES = $savedProfiles }
 }
 
+# Services that keep Node or the whole backend in memory. check-front pauses the
+# running ones so the build gets that memory instead of the VM killing the
+# dev server (the out-of-memory kills seen on 8 GB computers).
+$script:PausableServices = @('frontend', 'worker', 'playwright_worker', 'scheduler')
+
+function Get-CheckMemoryMb {
+    $value = $env:INSIGHTS_CHECK_MEMORY_MB
+    if (-not $value) { return '4096' }
+    if ($value -notmatch '^[0-9]{3,5}$') { throw 'INSIGHTS_CHECK_MEMORY_MB deve ser um numero de megabytes, por exemplo 4096.' }
+    return $value
+}
+
+function Get-RunningServices {
+    $config = Join-Path $Root '.local\compose.env'
+    $projectName = $env:INSIGHTS_PROJECT_NAME
+    if (-not $projectName) { $projectName = 'insights-local' }
+    $prefix = @()
+    if ($script:DockerContext) { $prefix += @('--context', $script:DockerContext) }
+    $savedProfiles = $env:COMPOSE_PROFILES
+    try {
+        $env:COMPOSE_PROFILES = ''
+        $dockerArgs = $prefix + @('compose', '--project-name', $projectName, '--project-directory', $Root,
+            '--env-file', $config, '-f', (Join-Path $Root 'compose.local.yml'), 'ps', '--status', 'running', '--services')
+        $output = & docker @dockerArgs
+        if ($LASTEXITCODE -ne 0) { throw "Falha em docker (codigo $LASTEXITCODE)." }
+    } finally { $env:COMPOSE_PROFILES = $savedProfiles }
+    return @($output | ForEach-Object { "$_".Trim() } | Where-Object { $_ })
+}
+
+function Invoke-CheckFront {
+    if (-not (Test-Path (Join-Path $Root '.local\compose.env'))) { throw 'Configuracao ausente. Execute setup.' }
+    $memory = Get-CheckMemoryMb
+    $scripts = @{
+        'lint' = 'npm run lint'
+        'types' = 'npx tsc --noEmit'
+        'build' = 'npm run build'
+        'all' = 'npm run lint && npm run build'
+    }
+    $running = Get-RunningServices
+    $paused = @($script:PausableServices | Where-Object { $running -contains $_ })
+    $failure = $null
+    try {
+        if ($paused.Count -gt 0) {
+            Write-Host 'A interface local fica fora do ar durante a verificacao (alguns minutos), para liberar memoria.'
+            Invoke-Compose (@('stop') + $paused)
+        }
+        Write-Host "Verificando o frontend ($Check): $($scripts[$Check])"
+        # NODE_ENV=production is required by next build; the heap cap keeps Node
+        # from growing past what the Docker VM has left.
+        try {
+            Invoke-Compose @('run', '--rm', '--no-deps', '-T', '-e', 'NODE_ENV=production',
+                '-e', "NODE_OPTIONS=--max-old-space-size=$memory", 'frontend', 'sh', '-c', $scripts[$Check])
+        } catch { $failure = $_.Exception.Message }
+    } finally {
+        if ($paused.Count -gt 0) {
+            Write-Host ('Ligando de novo: ' + ($paused -join ' ') + '. A interface volta em alguns minutos.')
+            try {
+                Invoke-Compose (@('up', '-d', '--no-build', '--wait', '--wait-timeout', '600') + $paused)
+            } catch {
+                Write-Host 'Os servicos nao voltaram sozinhos. Execute start para religar a interface e os workers.' -ForegroundColor Red
+            }
+        }
+    }
+    if ($failure) {
+        if ($failure -match 'codigo 137') {
+            Write-Host 'Codigo 137: faltou memoria. Feche outros programas ou reduza INSIGHTS_CHECK_MEMORY_MB e tente de novo.'
+        }
+        throw "A verificacao do frontend falhou. Veja os erros acima. $failure"
+    }
+    Write-Host 'Verificacao do frontend concluida sem erros.'
+}
+
+# Warnings only: doctor keeps going, and the agent explains what to do.
+function Show-MemoryWarnings {
+    $savedPreference = $ErrorActionPreference
+    $ErrorActionPreference = 'Continue'
+    try {
+        $hostBytes = [double](Get-CimInstance Win32_ComputerSystem).TotalPhysicalMemory
+        Write-Host ('Memoria do computador: {0:N1} GB' -f ($hostBytes / 1GB))
+        if ($hostBytes -lt 14GB) {
+            Write-Host 'Aviso: com menos de 16 GB, o computador fica lento com tudo ligado. Verifique o frontend so com check-front e mantenha apenas uma instalacao ligada.'
+        }
+    } catch { }
+    $prefix = @()
+    if ($script:DockerContext) { $prefix += @('--context', $script:DockerContext) }
+    $infoArgs = $prefix + @('info', '--format', '{{.MemTotal}}')
+    $dockerBytes = & docker @infoArgs 2> $null
+    if ($LASTEXITCODE -eq 0 -and "$dockerBytes" -match '^[0-9]+$') {
+        Write-Host ('Memoria do Docker: {0:N1} GB' -f ([double]"$dockerBytes" / 1GB))
+        if ([double]"$dockerBytes" -lt 5GB) {
+            Write-Host 'Aviso: o Docker tem menos de 5 GB. A interface, a API e os workers podem ser encerrados por falta de memoria.'
+        }
+    }
+    $projectName = $env:INSIGHTS_PROJECT_NAME
+    if (-not $projectName) { $projectName = 'insights-local' }
+    $psArgs = $prefix + @('ps', '--format', '{{.Names}}')
+    $names = & docker @psArgs 2> $null
+    $others = @($names | Where-Object { $_ -match 'frontend' -and $_ -ne "$projectName-frontend-1" })
+    if ($others.Count -gt 0) {
+        Write-Host ('Aviso: outro frontend esta ligado e disputa a memoria: ' + ($others -join ' '))
+        Write-Host 'Pare-o se ninguem estiver usando (docker stop <nome>); nao apague volumes.'
+    }
+    if ($env:OneDrive -and $Root.StartsWith($env:OneDrive, [StringComparison]::OrdinalIgnoreCase)) {
+        Write-Host 'Aviso: a instalacao esta numa pasta do OneDrive. A sincronizacao cria copias de arquivos e pesa no disco. Mova-a para uma pasta fora do OneDrive, como C:\Avanti.'
+    }
+    $ErrorActionPreference = $savedPreference
+}
+
 function Start-Stack {
     Assert-BackendEnv
     if (-not (Test-Path (Join-Path $Root '.local\backend.env') -PathType Leaf)) {
@@ -291,6 +403,7 @@ try {
         }
         'start' { Select-Docker; Start-Stack }
         'stop' { Select-Docker; Invoke-Compose @('down', '--remove-orphans') }
+        'check-front' { Select-Docker; Invoke-CheckFront }
         'status' {
             Select-Docker
             Invoke-Compose @('ps')
@@ -305,6 +418,7 @@ try {
                 if (-not (Get-Command $tool -ErrorAction SilentlyContinue)) { throw "Dependencia ausente: $tool. Execute setup." }
             }
             Select-Docker
+            Show-MemoryWarnings
             Invoke-Compose @('config', '--quiet')
             Invoke-Compose @('ps')
             Invoke-Compose @('exec', '-T', 'api', 'python', '/opt/insights-local/scripts/bootstrap_local.py', 'smoke')

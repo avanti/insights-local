@@ -52,7 +52,8 @@ deste computador:
 > Tools na janela do macOS. Continue acompanhando até `git` funcionar. O aplicativo
 > Xcode completo não é necessário.
 >
-> Escolha uma pasta permanente e execute
+> Escolha uma pasta permanente, fora de pastas sincronizadas com iCloud Drive
+> (inclusive ~/Documents e ~/Desktop), OneDrive ou Dropbox, e execute
 > `git clone https://github.com/avanti/insights-local.git`. Entre nela e leia
 > `README.md` e `AGENTS.md`. Se já existir uma instalação, use a mesma pasta e
 > preserve código, banco, senhas e alterações locais. Use o clone completo do
@@ -97,8 +98,9 @@ deste computador:
 > configuração.
 
 A pasta da instalação deve ser permanente, fora de `/tmp` e de diretórios
-temporários. Se houver reinicialização ou interrupção, diga **continuar** na mesma
-conversa. Depois de criar o `.env`, execute setup novamente na mesma pasta. Os
+temporários, e fora de pastas sincronizadas (iCloud Drive, OneDrive, Dropbox).
+Se houver reinicialização ou interrupção, diga **continuar** na mesma conversa.
+Depois de criar o `.env`, execute setup novamente na mesma pasta. Os
 scripts preservam o banco, o primeiro acesso e os checkouts existentes, inclusive
 código modificado localmente.
 
@@ -190,6 +192,7 @@ bash scripts/local.sh doctor
 bash scripts/local.sh start
 bash scripts/local.sh stop
 bash scripts/local.sh status
+bash scripts/local.sh check-front
 ```
 
 Windows:
@@ -200,6 +203,7 @@ Windows:
 .\scripts\local.ps1 start
 .\scripts\local.ps1 stop
 .\scripts\local.ps1 status
+.\scripts\local.ps1 check-front
 ```
 
 - `setup` instala dependências, clona os aplicativos, espera o `.env`, configura
@@ -209,7 +213,28 @@ Windows:
 - `stop` para somente esta stack e preserva volumes e arquivos.
 - `status` mostra os serviços e o endereço local.
 - `doctor` verifica Compose, sessão local, workers e acesso autenticado ao Hub; não
-  dispara análises.
+  dispara análises. Também mostra a memória do computador e do Docker e avisa
+  sobre memória baixa, outro frontend ligado, instalação em pasta sincronizada
+  (iCloud, OneDrive) e cópias de sincronização (`arquivo 2.py`) nos aplicativos.
+- `check-front [all|lint|types|build]` verifica o frontend antes do PR: pausa a
+  interface e os workers, roda lint e build (ou só a parte pedida) em um
+  container à parte com limite de memória e liga tudo de novo. A interface fica
+  fora do ar por alguns minutos. O limite padrão é 4096 MB; para mudar, defina
+  `INSIGHTS_CHECK_MEMORY_MB`.
+
+### Memória
+
+O ambiente inteiro (frontend em modo de desenvolvimento, API, dois workers,
+scheduler, banco e Redis) usa perto de 3 GB parado dentro do Docker, e o worker
+roda uma análise por vez. Com 8 GB de memória no computador, o macOS fica no
+limite: feche programas pesados, mantenha uma única instalação ligada e
+verifique o frontend só com `check-front`. Rodar build ou `tsc` junto com o
+frontend ligado, ou dois frontends ao mesmo tempo, fez o Docker encerrar o
+frontend por falta de memória. O recomendado são 16 GB.
+
+Instale fora de pastas sincronizadas com iCloud Drive (incluindo ~/Documents e
+~/Desktop quando sincronizadas), OneDrive ou Dropbox; por exemplo, `~/Avanti` no
+macOS ou `C:\Avanti` no Windows.
 
 No Bash, use `--root`, `--port`, `--api-port`, `--no-browser` e
 `--non-interactive`. No Windows, os equivalentes são `-Root`, `-Port`, `-ApiPort`,
