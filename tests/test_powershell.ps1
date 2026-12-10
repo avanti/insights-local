@@ -18,8 +18,11 @@ $env:COMPOSE_PROFILES = 'connected'
 
 # Inherited functions shadow native binaries. These tests never install or stop real services.
 function docker {
-    $global:InsightsContractObserved.Add(($args -join ' ') + "|profiles=$env:COMPOSE_PROFILES")
+    $line = ($args -join ' ')
+    $global:InsightsContractObserved.Add($line + "|profiles=$env:COMPOSE_PROFILES")
     $global:LASTEXITCODE = 0
+    if ($line -match ' ps --status running --services$') { 'frontend'; 'worker'; 'api' }
+    if ($line -match ' run --rm ' -and $global:InsightsCheckFails) { $global:LASTEXITCODE = 1 }
 }
 function Start-Process {
     param([string]$FilePath)
@@ -52,11 +55,26 @@ try {
     if (-not $progress.Contains('Preparando as ferramentas') -or -not $progress.Contains('interrompido')) {
         throw 'A failed setup must record its stage for the next attempt.'
     }
-    Write-Host 'PowerShell syntax, status, profile isolation, stop, env guard and interrupted setup contracts passed.'
+    $global:InsightsContractObserved.Clear()
+    $global:InsightsCheckFails = $true
+    & $launcher check-front types -Root $fixture
+    $global:InsightsCheckFails = $false
+    $compose = @($global:InsightsContractObserved | Where-Object { $_ -match 'compose.local.yml ' } | ForEach-Object { ($_ -split 'compose.local.yml ', 2)[1] })
+    if ($LASTEXITCODE -ne 2) { throw 'A failed frontend check must fail the command.' }
+    if ($compose[1] -notmatch '^stop frontend worker\|') { throw 'check-front must pause the running frontend and workers first.' }
+    if ($compose[2] -notmatch '^run --rm --no-deps -T -e NODE_ENV=production -e NODE_OPTIONS=--max-old-space-size=4096 frontend sh -c npx tsc --noEmit\|') {
+        throw 'check-front must run the type check in a separate container with a memory cap.'
+    }
+    if ($compose[3] -notmatch '^up -d --no-build --wait --wait-timeout 600 frontend worker\|') {
+        throw 'check-front must bring the paused services back even after a failed check.'
+    }
+    if ($compose[4] -notmatch '^restart gateway\|') { throw 'check-front must restart the gateway after bringing the frontend back.' }
+    Write-Host 'PowerShell syntax, status, profile isolation, stop, env guard, interrupted setup and check-front contracts passed.'
 } finally {
     Remove-Item Function:docker -ErrorAction SilentlyContinue
     Remove-Item Function:Start-Process -ErrorAction SilentlyContinue
     Remove-Variable InsightsContractObserved -Scope Global -ErrorAction SilentlyContinue
+    Remove-Variable InsightsCheckFails -Scope Global -ErrorAction SilentlyContinue
     $env:COMPOSE_PROFILES = $originalProfiles
     Remove-Item -Recurse -Force $fixture
 }

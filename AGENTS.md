@@ -82,20 +82,47 @@ Este repositorio público prepara dois aplicativos privados da organização Ava
   arquivos montados; tarefas Celery já carregadas exigem reinício dos workers.
   Dependências e Dockerfiles exigem novo build.
 - As dependências do frontend ficam no volume `frontend_node_modules` do
-  container, não em sources/frontend no host. Rode os comandos da seção
-  "Verificação" do AGENTS.md do frontend, e qualquer `npx`, no serviço
-  `frontend`, a partir da raiz deste repositório:
+  container, não em sources/frontend no host. Nunca rode `npm`, `npx`, `tsc`,
+  `eslint` ou `next build` no host: `npx <ferramenta>` não acha a do projeto e
+  baixa do npm um pacote de mesmo nome (`npx tsc` trouxe `tsc@2.0.4`, um pacote
+  abandonado, em vez do `typescript` do projeto), e o processo pesa na memória
+  do computador fora do Docker.
+- Verifique o frontend (seção "Verificação" do AGENTS.md do frontend) somente com
+  `check-front`: `bash scripts/local.sh check-front [all|lint|types|build]` ou
+  `.\scripts\local.ps1 check-front [all|lint|types|build]`. O padrão `all` roda
+  lint e build; `types` roda só `tsc --noEmit`. O comando pausa a interface e os
+  workers, roda a verificação em um container à parte com limite de memória
+  (`INSIGHTS_CHECK_MEMORY_MB`, padrão 4096) e liga de novo o que estava ligado,
+  mesmo se a verificação falhar. Avise a pessoa antes de rodar: a interface local
+  fica fora do ar por alguns minutos.
+- No `all`, lint e build rodam sempre os dois, e o resumo final mostra o código
+  de cada um. O lint do repositório inteiro pode já falhar na `develop` por erros
+  antigos (em 10/12 eram 106 erros em arquivos que ninguém tinha alterado). Nesse
+  caso, confira se algum erro aponta para arquivo alterado pela tarefa e corrija
+  só esses; o build precisa terminar com código 0.
+- Não rode build, `tsc` ou lint com `exec` no serviço `frontend` enquanto o
+  `next dev` está ligado. Os dois juntos esgotaram a memória do Docker em Macs de
+  8 GB: a VM encerrou o frontend, o gateway respondeu 502 e a interface mostrou a
+  tela de manutenção. Para outros comandos pontuais do frontend (instalar
+  dependência, rodar um teste `node --test`), use
   `docker compose --env-file .local/compose.env -f compose.local.yml exec -T frontend <comando>`.
-  No build, acrescente `-e NODE_ENV=production` antes de `frontend`: o container
-  roda com `NODE_ENV=development`, e assim o `next build` falha. Com o serviço
-  parado, suba a stack com `start` (scripts/local.sh ou scripts/local.ps1). Se
-  `docker` não responder, ou se `INSIGHTS_PROJECT_NAME` ou
+  Se `docker` não responder, ou se `INSIGHTS_PROJECT_NAME` ou
   `INSIGHTS_DOCKER_CONTEXT` estiverem definidos, use o prefixo de
   `select_docker()` e o projeto de `compose()` em scripts/local.sh
-  (`Select-Docker` e `Invoke-Compose` em scripts/local.ps1). No
-  host, `npx <ferramenta>` não acha a do projeto e baixa do npm um pacote de
-  mesmo nome (`npx tsc` trouxe `tsc@2.0.4`, um pacote abandonado, em vez do
-  `typescript` do projeto).
+  (`Select-Docker` e `Invoke-Compose` em scripts/local.ps1). Com o serviço
+  parado, suba a stack com `start`.
+- Mantenha uma única instalação e um único frontend ligados. Um segundo frontend
+  (outra branch, outra cópia da stack) dobra a memória do `next dev`; pare-o
+  antes de ligar outro, preservando os volumes.
+- Instale e mantenha o insights-local fora de pastas sincronizadas (iCloud
+  Drive, incluindo ~/Documents e ~/Desktop quando sincronizadas, OneDrive,
+  Dropbox). A sincronização cria cópias como `arquivo 2.py`, inclusive em
+  migrations. Nunca faça commit dessas cópias; mostre-as à pessoa e só apague com
+  a confirmação dela.
+- O `doctor` mostra a memória do computador e do Docker e avisa sobre memória
+  baixa, frontend extra ligado, pasta sincronizada e cópias de sincronização.
+  Explique cada aviso à pessoa em linguagem simples e proponha a ação; não pare
+  containers de outras pessoas nem apague nada sem confirmação.
 - Nunca imprima .local/*.env, secrets.json, access.txt, tokens ou senhas no chat.
   Abra access.txt no editor local para a pessoa consultar o primeiro acesso.
 - sources/ e .local/ são privados e ignorados pelo Git. Publique apenas arquivos

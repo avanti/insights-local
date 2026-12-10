@@ -117,7 +117,9 @@ services:
 
   worker:
     <<: *backend
-    command: ["celery", "-A", "app.core.celery", "worker", "--loglevel=info", "-Q", "celery", "--concurrency=2"]
+    # One task at a time: each extra Celery child holds the whole backend in
+    # memory, and one is enough to test an analysis on a laptop.
+    command: ["celery", "-A", "app.core.celery", "worker", "--loglevel=info", "-Q", "celery", "--concurrency=1"]
     healthcheck:
       test: ["CMD-SHELL", "celery -A app.core.celery inspect ping -d celery@$$HOSTNAME --timeout=10 >/dev/null 2>&1"]
       interval: 20s
