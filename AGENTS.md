@@ -95,6 +95,11 @@ Este repositorio público prepara dois aplicativos privados da organização Ava
   (`INSIGHTS_CHECK_MEMORY_MB`, padrão 4096) e liga de novo o que estava ligado,
   mesmo se a verificação falhar. Avise a pessoa antes de rodar: a interface local
   fica fora do ar por alguns minutos.
+- No `all`, lint e build rodam sempre os dois, e o resumo final mostra o código
+  de cada um. O lint do repositório inteiro pode já falhar na `develop` por erros
+  antigos (em 10/12 eram 106 erros em arquivos que ninguém tinha alterado). Nesse
+  caso, confira se algum erro aponta para arquivo alterado pela tarefa e corrija
+  só esses; o build precisa terminar com código 0.
 - Não rode build, `tsc` ou lint com `exec` no serviço `frontend` enquanto o
   `next dev` está ligado. Os dois juntos esgotaram a memória do Docker em Macs de
   8 GB: a VM encerrou o frontend, o gateway respondeu 502 e a interface mostrou a

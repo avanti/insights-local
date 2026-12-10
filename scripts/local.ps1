@@ -284,7 +284,9 @@ function Invoke-CheckFront {
         'lint' = 'npm run lint'
         'types' = 'npx tsc --noEmit'
         'build' = 'npm run build'
-        'all' = 'npm run lint && npm run build'
+        # Both always run: the lint of the whole repository may already fail on
+        # develop, and that must not hide a broken build.
+        'all' = 'npm run lint; lint=$?; npm run build; build=$?; echo; echo "Resultado: lint codigo $lint, build codigo $build (0 = sem erros)."; [ "$lint" -eq 0 ] && [ "$build" -eq 0 ]'
     }
     $running = Get-RunningServices
     $paused = @($script:PausableServices | Where-Object { $running -contains $_ })
@@ -294,7 +296,7 @@ function Invoke-CheckFront {
             Write-Host 'A interface local fica fora do ar durante a verificacao (alguns minutos), para liberar memoria.'
             Invoke-Compose (@('stop') + $paused)
         }
-        Write-Host "Verificando o frontend ($Check): $($scripts[$Check])"
+        Write-Host "Verificando o frontend ($Check)."
         # NODE_ENV=production is required by next build; the heap cap keeps Node
         # from growing past what the Docker VM has left.
         try {
@@ -306,6 +308,9 @@ function Invoke-CheckFront {
             Write-Host ('Ligando de novo: ' + ($paused -join ' ') + '. A interface volta em alguns minutos.')
             try {
                 Invoke-Compose (@('up', '-d', '--no-build', '--wait', '--wait-timeout', '600') + $paused)
+                # Installs configured before the resolver in templates/nginx.conf keep the
+                # frontend's old address and answer 502 until the gateway restarts.
+                Invoke-Compose @('restart', 'gateway')
             } catch {
                 Write-Host 'Os servicos nao voltaram sozinhos. Execute start para religar a interface e os workers.' -ForegroundColor Red
             }

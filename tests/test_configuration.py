@@ -314,15 +314,16 @@ class CheckFrontTests(unittest.TestCase):
         self.assertEqual(compose[0], "ps --status running --services")
         self.assertEqual(compose[1], "stop frontend worker")
         self.assertIn("run --rm --no-deps -T -e NODE_ENV=production -e NODE_OPTIONS=--max-old-space-size=4096 "
-                      "frontend sh -c npm run lint && npm run build", compose[2])
+                      "frontend sh -c npm run lint; lint=$?; npm run build; build=$?;", compose[2])
         self.assertEqual(compose[3], "up -d --no-build --wait --wait-timeout 600 frontend worker")
+        self.assertEqual(compose[4], "restart gateway")
         self.assertFalse(any("down" in line or "--volumes" in line for line in compose))
 
     def test_failed_check_still_restarts_services_and_keeps_exit_code(self):
         result, compose = self.run_check("types", check_exit=1)
         self.assertEqual(result.returncode, 1)
         self.assertIn("sh -c npx tsc --noEmit", compose[2])
-        self.assertEqual(compose[-1], "up -d --no-build --wait --wait-timeout 600 frontend worker")
+        self.assertEqual(compose[-2:], ["up -d --no-build --wait --wait-timeout 600 frontend worker", "restart gateway"])
 
     def test_stopped_stack_is_checked_without_starting_anything(self):
         result, compose = self.run_check("build", running="")

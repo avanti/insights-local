@@ -246,7 +246,10 @@ INSIGHTS_PAUSED_SERVICES=()
 resume_paused_services() {
   if [ "${#INSIGHTS_PAUSED_SERVICES[@]}" -eq 0 ]; then return 0; fi
   printf '%s\n' "Ligando de novo: ${INSIGHTS_PAUSED_SERVICES[*]}. A interface volta em alguns minutos."
-  compose up -d --no-build --wait --wait-timeout 600 "${INSIGHTS_PAUSED_SERVICES[@]}" \
+  # The gateway is restarted too: installs configured before the resolver in
+  # templates/nginx.conf keep the frontend's old address and answer 502.
+  { compose up -d --no-build --wait --wait-timeout 600 "${INSIGHTS_PAUSED_SERVICES[@]}" \
+      && compose restart gateway; } \
     || printf '%s\n' "Os servicos nao voltaram sozinhos. Execute start para religar a interface e os workers." >&2
   INSIGHTS_PAUSED_SERVICES=()
 }
@@ -258,7 +261,9 @@ check_front() {
     lint) script='npm run lint';;
     types) script='npx tsc --noEmit';;
     build) script='npm run build';;
-    all) script='npm run lint && npm run build';;
+    # Both always run: the lint of the whole repository may already fail on
+    # develop, and that must not hide a broken build.
+    all) script='npm run lint; lint=$?; npm run build; build=$?; echo; echo "Resultado: lint codigo $lint, build codigo $build (0 = sem erros)."; [ "$lint" -eq 0 ] && [ "$build" -eq 0 ]';;
   esac
   running="$(compose ps --status running --services)"
   for service in $INSIGHTS_PAUSABLE_SERVICES; do
@@ -269,7 +274,7 @@ check_front() {
     printf '%s\n' "A interface local fica fora do ar durante a verificacao (alguns minutos), para liberar memoria."
     compose stop "${INSIGHTS_PAUSED_SERVICES[@]}"
   fi
-  printf '%s\n' "Verificando o frontend ($INSIGHTS_CHECK): $script"
+  printf '%s\n' "Verificando o frontend ($INSIGHTS_CHECK)."
   # NODE_ENV=production is required by next build; the heap cap keeps Node from
   # growing past what the Docker VM has left.
   if compose run --rm --no-deps -T -e NODE_ENV=production \

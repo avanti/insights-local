@@ -68,6 +68,7 @@ try {
     if ($compose[3] -notmatch '^up -d --no-build --wait --wait-timeout 600 frontend worker\|') {
         throw 'check-front must bring the paused services back even after a failed check.'
     }
+    if ($compose[4] -notmatch '^restart gateway\|') { throw 'check-front must restart the gateway after bringing the frontend back.' }
     Write-Host 'PowerShell syntax, status, profile isolation, stop, env guard, interrupted setup and check-front contracts passed.'
 } finally {
     Remove-Item Function:docker -ErrorAction SilentlyContinue
