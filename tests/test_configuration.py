@@ -71,6 +71,12 @@ class ConfigurationTests(unittest.TestCase):
         self.assertEqual(backend["VTEX_STATUS_SLACK_ENABLED"], "true")
         self.assertEqual(backend["NEWS_AUTOGEN_ENABLED"], "true")
 
+    def test_backend_services_run_as_root_to_write_the_ga4_credentials(self):
+        # The backend image may declare another USER; the 0700 tmpfs belongs to root.
+        backend = (ROOT / "compose.local.yml").read_text().split("x-backend: &backend", 1)[1].split("\nservices:", 1)[0]
+        self.assertIn('\n  user: "0"\n', backend)
+        self.assertIn("/run/ga4-credentials", backend)
+
     def test_older_local_database_only_receives_safe_additive_columns(self):
         from types import SimpleNamespace as Column
         def table(name, *columns):
