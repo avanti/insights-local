@@ -4,6 +4,9 @@ x-backend: &backend
   image: insights-local-backend:${LOCAL_BACKEND_REF}
   build:
     context: ./sources/backend
+  # Root whatever USER the backend Dockerfile declares: the GA4 credentials tmpfs below and the files
+  # already in the local_temp volume belong to root.
+  user: "0"
   env_file:
     - ./.local/backend.env
   environment:
